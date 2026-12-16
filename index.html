@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pillow Chess — Soft Aesthetics · Sharp Tactics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-body: #0b1120;
+      --bg-sidebar: #0f172a;
+      --bg-card: #162033;
+      --bg-card-hover: #1e293b;
+      --bg-input: #0b1221;
+      --border: #26334d;
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --green: #22c55e;
+      --green-hover: #4ade80;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --sq-light: #cbd5e1;
+      --sq-dark: #475569;
+    }
+
+    body.theme-void {
+      --bg-body: #050505;
+      --bg-sidebar: #0a0a0a;
+      --bg-card: #121212;
+      --bg-card-hover: #1c1c1c;
+      --bg-input: #080808;
+      --border: #27272a;
+      --accent: #e4e4e7;
+      --accent-hover: #ffffff;
+      --sq-light: #d4d4d8;
+      --sq-dark: #27272a;
+    }
+
+    body.theme-cozy {
+      --bg-body: #181526;
+      --bg-sidebar: #1f1b30;
+      --bg-card: #28233d;
+      --bg-card-hover: #332d4d;
+      --bg-input: #151221;
+      --border: #3d365c;
+      --accent: #a78bfa;
+      --accent-hover: #c4b5fd;
+      --sq-light: #ede9fe;
+      --sq-dark: #6d59a8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      overflow-x: hidden;
+    }
+
+    /* ================= CHESS.COM-STYLE SIDEBAR ================= */
+    .sidebar {
+      width: 190px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 12px;
+      flex-shrink: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 6px 18px;
+      cursor: pointer;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      background: var(--accent);
+      color: #0b1120;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    .brand-text h2 { font-size: 15px; font-weight: 800; line-height: 1.15; }
+    .brand-text p { font-size: 10px; color: var(--text-muted); font-weight: 500; }
+
+    .nav-group { display: flex; flex-direction: column; gap: 4px; }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      transition: all 0.15s;
+    }
+    .nav-btn:hover { background: var(--bg-card-hover); color: var(--text-main); }
+    .nav-btn.active {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border-left: 3px solid var(--accent);
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .profile-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 9px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .profile-pill:hover { border-color: var(--accent); }
+    .profile-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
+    .elo-badge {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    /* ================= MAIN WORKSPACE ================= */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .top-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      margin: 14px 20px 0;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .header-title { font-size: 16px; font-weight: 800; }
+    .header-sub { font-size: 11.5px; color: var(--text-muted); }
+
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    .account-header-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .account-header-btn:hover { border-color: var(--accent); }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .icon-btn:hover { color: var(--text-main); border-color: var(--accent); }
+
+    .content-wrap {
+      padding: 18px 20px 28px;
+      max-width: 1160px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ================= BUTTONS ================= */
+    .btn-sky {
+      background: var(--accent);
+      color: #09111e;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 18px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s, transform 0.08s;
+    }
+    .btn-sky:hover { background: var(--accent-hover); }
+    .btn-sky:active { transform: scale(0.98); }
+
+    .btn-green {
+      background: var(--green);
+      color: #052e16;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-green:hover { background: var(--green-hover); }
+
+    .btn-slate {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-slate:hover { background: var(--bg-card-hover); border-color: var(--accent); }
+
+    /* ================= CHESS.COM-STYLE MAIN MENU HOME ================= */
+    .menu-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 28px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .preview-card {
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+
+    .mini-board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .mini-sq {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mini-sq svg { width: 78%; height: 78%; }
+
+    .menu-hero h1 {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.7px;
+      margin-bottom: 6px;
+    }
+    .menu-hero .tagline {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+
+    .menu-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .menu-action-card {
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 18px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-main);
+      transition: all 0.15s;
+    }
+    .menu-action-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .menu-action-card.featured {
+      background: linear-gradient(135deg, rgba(56,189,248,0.18), rgba(34,197,94,0.12));
+      border-color: var(--accent);
+    }
+    .menu-card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .menu-card-title { font-size: 16px; font-weight: 800; margin-bottom: 2px; }
+    .menu-card-desc { font-size: 12.5px; color: var(--text-muted); }
+
+    /* ================= PLAY ARENA (EXACT SCREENSHOT LAYOUT) ================= */
+    .arena-grid {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .board-stage {
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .opponent-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .opp-left { display: flex; align-items: center; gap: 12px; }
+    .opp-icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+    .opp-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .opp-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); }
+
+    .timer-pill {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .timer-pill.running {
+      color: var(--text-main);
+      border-color: var(--accent);
+    }
+
+    /* Eval Bar + Board Wrapper */
+    .board-with-eval {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .eval-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 24px;
+      flex-shrink: 0;
+    }
+    .eval-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .eval-bar {
+      flex: 1;
+      width: 14px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+    .eval-white-fill {
+      width: 100%;
+      height: 50%;
+      background: #f8fafc;
+      transition: height 0.35s ease;
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 500px;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .chess-board {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      user-select: none;
+    }
+
+    .sq {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .sq.light { background: var(--sq-light); }
+    .sq.dark { background: var(--sq-dark); }
+    .sq.selected { box-shadow: inset 0 0 0 999px rgba(56, 189, 248, 0.48); }
+    .sq.last-move { box-shadow: inset 0 0 0 999px rgba(250, 204, 21, 0.32); }
+    .sq.check { background: radial-gradient(circle, #ef4444 25%, transparent 78%) !important; }
+
+    .sq svg {
+      width: 78%;
+      height: 78%;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35));
+    }
+
+    .dot-hint {
+      width: 26%;
+      height: 26%;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.32);
+      pointer-events: none;
+    }
+    .ring-hint {
+      position: absolute;
+      inset: 7%;
+      border-radius: 50%;
+      border: 3.5px solid rgba(15, 23, 42, 0.35);
+      pointer-events: none;
+    }
+
+    /* Ready Overlay inside Board (Matches IMG_0201) */
+    .ready-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      z-index: 10;
+    }
+    .ready-overlay.hidden { display: none; }
+    .ready-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #0b1120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    .ready-overlay h3 { font-size: 21px; font-weight: 800; margin-bottom: 6px; }
+    .ready-overlay p { font-size: 12.5px; color: var(--text-muted); max-width: 260px; margin-bottom: 16px; }
+    .side-picker { display: flex; gap: 8px; margin-bottom: 14px; }
+    .side-opt {
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .side-opt.active {
+      background: var(--accent);
+      color: #0b1120;
+      border-color: var(--accent);
+    }
+
+    /* Right Control Sidebar (Matches IMG_0201) */
+    .right-sidebar {
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .micro-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .bot-select-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .bot-dropdown {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .chat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+    }
+    .chat-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .online-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+    .chat-msg { font-size: 12.5px; line-height: 1.45; color: var(--text-main); }
+    .chat-msg span { color: var(--accent); font-weight: 700; }
+
+    .pgn-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      height: 110px;
+      overflow-y: auto;
+      padding: 8px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .action-trio {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    /* ================= OTHER VIEWS (THEMES, ONLINE, ACCOUNT) ================= */
+    .panel-box {
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      max-width: 560px;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .choice-card {
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .choice-card:hover { border-color: var(--accent); }
+    .choice-card.selected { border-color: var(--accent); background: var(--bg-card); }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .text-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .text-input:focus { outline: none; border-color: var(--accent); }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 99;
+      display: none;
+    }
+
+    @media (max-width: 920px) {
+      .menu-grid { grid-template-columns: 1fr; }
+      .preview-card { max-width: 320px; margin: 0 auto; width: 100%; }
+      .arena-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      body { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        flex-direction: row;
+        padding: 8px 12px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        overflow-x: auto;
+      }
+      .brand { padding: 0 10px 0 0; }
+      .brand-text p { display: none; }
+      .nav-group { flex-direction: row; }
+      .nav-btn { padding: 8px 10px; font-size: 12.5px; white-space: nowrap; }
+      .nav-btn.active { border-left: none; border-bottom: 2px solid var(--accent); }
+      .sidebar-footer { display: none; }
+      .top-header { margin: 10px 12px 0; }
+      .content-wrap { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CHESS.COM-STYLE LEFT SIDEBAR -->
+  <aside class="sidebar">
+    <div>
+      <div class="brand" onclick="showView('menu')">
+        <div class="brand-logo" id="brandSvg"></div>
+        <div class="brand-text">
+          <h2>Pillow Chess</h2>
+          <p>Soft Aesthetics</p>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <button class="nav-btn active" id="nav-menu" onclick="showView('menu')">🏠 Main Menu</button>
+        <button class="nav-btn" id="nav-play" onclick="showView('play')">♟️ Play Board</button>
+        <button class="nav-btn" id="nav-online" onclick="showView('online')">🌐 Multiplayer</button>
+        <button class="nav-btn" id="nav-themes" onclick="showView('themes')">🎨 Themes &amp; Sets</button>
+        <button class="nav-btn" id="nav-account" onclick="showView('account')">👤 Account</button>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="profile-pill" onclick="showView('account')">
+        <span class="profile-name" id="sideName">GuestPlayer</span>
+        <span class="elo-badge" id="sideElo">1200</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-area">
+    <!-- Top Bar matching IMG_0201 -->
+    <header class="top-header">
+      <div class="header-left">
+        <div>
+          <div class="header-title">Pillow Chess</div>
+          <div class="header-sub">Soft Aesthetics · Sharp Tactics</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <button class="account-header-btn" onclick="showView('account')">
+          <span id="hdrName">Sign In / Profile</span>
+          <span class="elo-badge" id="hdrElo">1200</span>
+        </button>
+        <button class="icon-btn" title="Themes & Settings" onclick="showView('themes')">⚙️</button>
+      </div>
+    </header>
+
+    <div class="content-wrap">
+
+      <!-- 1. CHESS.COM-STYLE MAIN MENU -->
+      <section class="view active" id="view-menu">
+        <div class="menu-grid">
+          <div class="preview-card">
+            <div class="mini-board" id="heroMiniBoard"></div>
+          </div>
+
+          <div class="menu-hero">
+            <h1>Soft Aesthetics.<br>Sharp Tactics.</h1>
+            <p class="tagline">Play against smart personalities with live chat, challenge a friend via 6-character PeerJS room codes, or customize your board.</p>
+
+            <div class="menu-cards">
+              <button class="menu-action-card featured" onclick="openPlayWithBot(selectedBotIdx)">
+                <div class="menu-card-icon">🤖</div>
+                <div>
+                  <div class="menu-card-title">Play Bots</div>
+                  <div class="menu-card-desc">Challenge Professor Rook (1550) &amp; 4 other personalities with live chat</div>
+                </div>
+              </button>
+
+              <button class="menu-action-card" onclick="showView('online')">
+                <div class="menu-card-icon">🌐</div>
+                <div>
+                  <div class="menu-card-title">Online Multiplayer</div>
+                  <div class="menu-card-desc">Create or join a 6-character room code to play a friend live</div>
+                </div>
+              </button>
+
+              <button class="menu-action-card" onclick="openPassAndPlay()">
+                <div class="menu-card-icon">♟️</div>
+                <div>
+                  <div class="menu-card-title">Pass &amp; Play (2 Players)</div>
+                  <div class="menu-card-desc">Play local 2-player chess on the same screen with timers</div>
+                </div>
+              </button>
+
+              <button class="menu-action-card" onclick="showView('themes')">
+                <div class="menu-card-icon">🎨</div>
+                <div>
+                  <div class="menu-card-title">Themes &amp; Piece Sets</div>
+                  <div class="menu-card-desc">Switch between Slate Navy, Monochrome Void, Cozy Lavender &amp; SVG pieces</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. PLAY ARENA (MATCHING SCREENSHOT) -->
+      <section class="view" id="view-play">
+        <div class="arena-grid">
+          <!-- Left Board Stage -->
+          <div class="board-stage">
+            <!-- Top Opponent Strip -->
+            <div class="opponent-strip">
+              <div class="opp-left">
+                <div class="opp-icon-box" id="topIcon">♜</div>
+                <div>
+                  <div class="opp-title">
+                    <span id="topName">Professor Rook</span>
+                    <span class="elo-badge" id="topElo">1550</span>
+                  </div>
+                  <div class="opp-sub" id="topSubtitle">Positional Strategist</div>
+                </div>
+              </div>
+              <div class="timer-pill" id="topClock">10:00</div>
+            </div>
+
+            <!-- Eval Bar + Chess Board -->
+            <div class="board-with-eval">
+              <div class="eval-column">
+                <div class="eval-num" id="evalText">0.0</div>
+                <div class="eval-bar">
+                  <div class="eval-white-fill" id="evalFill"></div>
+                </div>
+              </div>
+
+              <div class="board-wrapper">
+                <div class="chess-board" id="chessBoard"></div>
+
+                <!-- Ready for Pillow Chess Overlay -->
+                <div class="ready-overlay" id="readyOverlay">
+                  <div class="ready-badge" id="overlaySvg"></div>
+                  <h3>Ready for Pillow Chess?</h3>
+                  <p>Choose your side and press Start Game to begin.</p>
+                  <div class="side-picker">
+                    <button class="side-opt active" id="pick-w" onclick="chooseSide('w')">○ White</button>
+                    <button class="side-opt" id="pick-r" onclick="chooseSide('r')">🎲 Random</button>
+                    <button class="side-opt" id="pick-b" onclick="chooseSide('b')">● Black</button>
+                  </div>
+                  <button class="btn-sky" onclick="confirmStartGame()">▶ Start Game</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Player Strip -->
+            <div class="opponent-strip">
+              <div class="opp-left">
+                <div class="opp-icon-box" id="botIcon">♞</div>
+                <div>
+                  <div class="opp-title">
+                    <span id="bottomName">GuestPlayer</span>
+                    <span class="elo-badge" id="bottomElo">1200</span>
+                  </div>
+                  <div class="opp-sub" id="bottomSubtitle">You</div>
+                </div>
+              </div>
+              <div class="timer-pill running" id="bottomClock">10:00</div>
+            </div>
+          </div>
+
+          <!-- Right Controls & Bot Chat -->
+          <div class="right-sidebar">
+            <div class="mode-tabs">
+              <button class="btn-sky" id="tabBotMode" onclick="openPlayWithBot(selectedBotIdx)">🤖 Play Bots</button>
+              <button class="btn-slate" id="tabOnlineMode" onclick="showView('online')">🌐 Online Multiplayer</button>
+            </div>
+
+            <div>
+              <div class="micro-label" style="margin-bottom:6px;">Select Bot Personality</div>
+              <div class="bot-select-row">
+                <select class="bot-dropdown" id="botSelect" onchange="changeBotPersonality(this.value)"></select>
+                <button class="btn-green" onclick="triggerNewMatchOverlay()">▶ New Match</button>
+              </div>
+            </div>
+
+            <!-- Bot Live Chat Box -->
+            <div class="chat-card">
+              <div class="chat-header">
+                <span class="online-dot"></span>
+                <span id="chatHeaderTitle">Professor Rook Chat</span>
+              </div>
+              <div class="chat-msg" id="botChatText">
+                <span>Professor Rook:</span> Control the center, develop your minor pieces, and castle early.
+              </div>
+            </div>
+
+            <!-- PGN Move History -->
+            <div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                <span class="micro-label">PGN Move History</span>
+                <span class="micro-label" style="color:var(--accent);" id="turnIndicator">White to Move</span>
+              </div>
+              <div class="pgn-box" id="pgnBox">No moves yet.</div>
+            </div>
+
+            <!-- Undo / Flip / Resign -->
+            <div class="action-trio">
+              <button class="btn-slate" onclick="undoMove()">↩ Undo</button>
+              <button class="btn-slate" onclick="flipBoard()">⇅ Flip</button>
+              <button class="btn-slate" onclick="resignGame()">🏳 Resign</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ONLINE MULTIPLAYER (6-CHAR ROOMS) -->
+      <section class="view" id="view-online">
+        <div class="panel-box">
+          <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">Online Multiplayer</h2>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:18px;">Share your 6-character PeerJS room code to play live across devices.</p>
+
+          <div style="margin-bottom:14px;">
+            <label class="field-label">Your 6-Character Room Code</label>
+            <div style="display:flex;gap:8px;">
+              <input class="text-input" id="roomCodeOut" readonly value="Connecting..." style="font-family:'JetBrains Mono',monospace;letter-spacing:2px;font-size:16px;" />
+              <button class="btn-sky" onclick="copyRoomCode()">Copy</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <label class="field-label">Join Friend's Room Code</label>
+            <div style="display:flex;gap:8px;">
+              <input class="text-input" id="roomCodeIn" maxlength="6" placeholder="e.g. A7K9P2" style="font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:2px;" />
+              <button class="btn-green" onclick="joinPeerRoom()">Join Room</button>
+            </div>
+          </div>
+          <div id="peerStatus" style="font-size:12.5px;color:var(--accent);">Status: Initializing PeerJS...</div>
+        </div>
+      </section>
+
+      <!-- 4. THEMES & PIECE SETS -->
+      <section class="view" id="view-themes">
+        <h2 style="font-size:22px;font-weight:800;margin-bottom:4px;">Themes &amp; Piece Sets</h2>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:18px;">Customize your UI palette, board colors, and SVG chess pieces.</p>
+
+        <div class="micro-label" style="margin-bottom:8px;">Full-UI &amp; Board Theme</div>
+        <div class="cards-grid" id="uiThemeCards" style="margin-bottom:22px;"></div>
+
+        <div class="micro-label" style="margin-bottom:8px;">SVG Piece Style</div>
+        <div class="cards-grid" id="pieceStyleCards"></div>
+      </section>
+
+      <!-- 5. BUG-FREE ACCOUNT & ELO PROFILE -->
+      <section class="view" id="view-account">
+        <div class="panel-box">
+          <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">Player Account &amp; ELO</h2>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:18px;">Your username, ELO rating, and preferences save automatically without sign-in errors.</p>
+
+          <div style="margin-bottom:14px;">
+            <label class="field-label">Player Username</label>
+            <input class="text-input" id="accNameInput" maxlength="20" placeholder="Enter your username" />
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;">
+            <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;">
+              <div style="font-size:20px;font-weight:800;color:var(--accent);" id="accEloVal">1200</div>
+              <div class="micro-label">ELO RATING</div>
+            </div>
+            <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;">
+              <div style="font-size:20px;font-weight:800;color:var(--green);" id="accWinsVal">0</div>
+              <div class="micro-label">WINS</div>
+            </div>
+            <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;">
+              <div style="font-size:20px;font-weight:800;" id="accGamesVal">0</div>
+              <div class="micro-label">GAMES</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;">
+            <button class="btn-sky" style="flex:1;" onclick="saveAccount()">Save Account</button>
+            <button class="btn-slate" onclick="resetElo()">Reset ELO (1200)</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* ================= SVG CHESS PIECES (STAUNTON & PILLOW SOFT) ================= */
+    function getPieceSVG(color, type, style = "staunton") {
+      const fill = color === "w" ? "#ffffff" : "#1e293b";
+      const stroke = color === "w" ? "#0f172a" : "#94a3b8";
+      const sw = style === "pillow" ? "3.2" : "2.2";
+      const rx = style === "pillow" ? "6" : "2";
+
+      const shapes = {
+        p: `<circle cx="22.5" cy="14" r="6" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
+            <path d="M14 36 C14 26, 31 26, 31 36 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
+            <rect x="11" y="36" width="23" height="4" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`,
+        r: `<path d="M12 10 H16 V14 H20 V10 H25 V14 H29 V10 H33 V17 L30 20 V34 L34 37 V40 H11 V37 L15 34 V20 L12 17 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`,
+        n: `<path d="M14 38 H32 V34 L29 31 C31 25, 33 17, 27 12 L25 8 L21 11 C16 11, 12 16, 12 22 C12 25, 15 26, 18 25 L16 32 L14 34 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
+            <circle cx="19" cy="16" r="1.6" fill="${stroke}"/>`,
+        b: `<path d="M22.5 7 L24.5 10 L22.5 12 L20.5 10 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+            <path d="M22.5 12 C15 17, 14 26, 17 33 H28 C31 26, 30 17, 22.5 12 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
+            <path d="M22.5 18 V25 M19.5 21.5 H25.5" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>
+            <rect x="12" y="34" width="21" height="5" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`,
+        q: `<circle cx="10" cy="14" r="2.3" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+            <circle cx="16.5" cy="11" r="2.3" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+            <circle cx="22.5" cy="9.5" r="2.3" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+            <circle cx="28.5" cy="11" r="2.3" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+            <circle cx="35" cy="14" r="2.3" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+            <path d="M11 16 L14 34 H31 L34 16 L28 24 L22.5 13 L17 24 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
+            <rect x="12" y="35" width="21" height="5" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`,
+        k: `<path d="M22.5 6 V13 M19 9.5 H26" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M14 19 C14 13, 31 13, 31 19 L29 34 H16 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
+            <rect x="12" y="35" width="21" height="5" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`
+      };
+      return `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">${shapes[type]}</svg>`;
+    }
+
+    /* ================= BOTS & THEMES DATA ================= */
+    const BOTS = [
+      {
+        name: "Pillow Pup",
+        elo: 600,
+        subtitle: "Cozy Beginner",
+        icon: "♙",
+        depth: 1,
+        blunder: 0.42,
+        intro: "Hi! I'm still learning how the horsie moves. Let's have a cozy game!",
+        captureLines: ["Ooh, shiny piece!", "Wait, I can take that? Yay!"],
+        checkLines: ["Uh oh, watch your King!", "Check! Did I do that right?"]
+      },
+      {
+        name: "Knightly Cloud",
+        elo: 1100,
+        subtitle: "Tactical Adventurer",
+        icon: "♞",
+        depth: 2,
+        blunder: 0.14,
+        intro: "Watch out for knight forks! I love active pieces and quick attacks.",
+        captureLines: ["Snatched it! Keep your pieces defended.", "Nice trade for me!"],
+        checkLines: ["Check! Nowhere to hide.", "Pressure is building on your King!"]
+      },
+      {
+        name: "Professor Rook",
+        elo: 1550,
+        subtitle: "Positional Strategist",
+        icon: "♜",
+        depth: 2,
+        blunder: 0.03,
+        intro: "Control the center, develop your minor pieces, and castle early.",
+        captureLines: ["A small tactical oversight—material advantage secured.", "Solid endgame technique begins with clean trades."],
+        checkLines: ["Check. Consider your king safety carefully.", "The open files belong to the rooks. Check."]
+      },
+      {
+        name: "Lady Velvet",
+        elo: 1850,
+        subtitle: "Aggressive Tactician",
+        icon: "♛",
+        depth: 3,
+        blunder: 0.00,
+        intro: "I calculate sharp combinations. Show me your best defense!",
+        captureLines: ["Your defense cracked.", "Every pawn counts at this level."],
+        checkLines: ["Check! Can you survive the attack?", "Your king is exposed."]
+      }
+    ];
+
+    const UI_THEMES = [
+      { id: "default", name: "Slate Navy (Default)", desc: "Soft slate & sky-blue accents", className: "", swatches: ["#0f172a", "#38bdf8", "#cbd5e1", "#475569"] },
+      { id: "void", name: "Monochrome Void", desc: "Pure obsidian & crisp silver board", className: "theme-void", swatches: ["#050505", "#e4e4e7", "#d4d4d8", "#27272a"] },
+      { id: "cozy", name: "Midnight Lavender", desc: "Pastel dream & velvet purple squares", className: "theme-cozy", swatches: ["#181526", "#a78bfa", "#ede9fe", "#6d59a8"] }
+    ];
+
+    const PIECE_STYLES = [
+      { id: "staunton", name: "Classic SVG Staunton", desc: "Crisp tournament vector pieces" },
+      { id: "pillow", name: "Plush Outline SVG", desc: "Thick rounded soft-edge silhouettes" }
+    ];
+
+    /* ================= APP STATE ================= */
+    let account = {
+      username: "GuestPlayer",
+      elo: 1200,
+      wins: 0,
+      games: 0,
+      uiTheme: "default",
+      pieceStyle: "staunton"
+    };
+
+    let game = new Chess();
+    let selectedBotIdx = 2; // Professor Rook 1550 default
+    let gameMode = "bot"; // "bot" | "local" | "online"
+    let chosenSide = "w";
+    let playerColor = "w";
+    let boardFlipped = false;
+    let selectedSq = null;
+    let legalMoves = [];
+    let lastMove = null;
+    let matchStarted = false;
+    let gameRecorded = false;
+
+    let whiteSeconds = 600;
+    let blackSeconds = 600;
+    let clockInterval = null;
+
+    /* ================= ACCOUNT & STORAGE ================= */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem("pillow_chess_v3");
+        if (raw) account = { ...account, ...JSON.parse(raw) };
+      } catch (e) {}
+      applyUITheme(account.uiTheme);
+      syncAccountDisplays();
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem("pillow_chess_v3", JSON.stringify(account));
+      } catch (e) {}
+      syncAccountDisplays();
+    }
+
+    function syncAccountDisplays() {
+      document.getElementById("sideName").textContent = account.username;
+      document.getElementById("sideElo").textContent = account.elo;
+      document.getElementById("hdrName").textContent = account.username === "GuestPlayer" ? "Sign In" : account.username;
+      document.getElementById("hdrElo").textContent = account.elo;
+      document.getElementById("bottomName").textContent = account.username;
+      document.getElementById("bottomElo").textContent = account.elo;
+
+      document.getElementById("accNameInput").value = account.username;
+      document.getElementById("accEloVal").textContent = account.elo;
+      document.getElementById("accWinsVal").textContent = account.wins;
+      document.getElementById("accGamesVal").textContent = account.games;
+    }
+
+    function saveAccount() {
+      const val = document.getElementById("accNameInput").value.trim();
+      account.username = val || "GuestPlayer";
+      persistState();
+      toast("Account profile saved!");
+    }
+
+    function resetElo() {
+      account.elo = 1200;
+      account.wins = 0;
+      account.games = 0;
+      persistState();
+      toast("ELO reset to 1200.");
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { el.style.display = "none"; }, 2500);
+    }
+
+    /* ================= NAVIGATION ================= */
+    function showView(id) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(`view-${id}`).classList.add("active");
+      const nav = document.getElementById(`nav-${id}`);
+      if (nav) nav.classList.add("active");
+
+      if (id === "play") renderBoard();
+      if (id === "online" && !peer) initPeer();
+    }
+
+    /* ================= THEMES & MINI BOARD ================= */
+    function applyUITheme(id) {
+      const t = UI_THEMES.find(x => x.id === id) || UI_THEMES[0];
+      document.body.className = t.className;
+    }
+
+    function renderThemeSelectors() {
+      const uiWrap = document.getElementById("uiThemeCards");
+      uiWrap.innerHTML = "";
+      UI_THEMES.forEach(t => {
+        const card = document.createElement("div");
+        card.className = "choice-card" + (account.uiTheme === t.id ? " selected" : "");
+        card.innerHTML = `
+          <div style="display:flex;gap:6px;margin-bottom:10px;">
+            ${t.swatches.map(c => `<span style="width:22px;height:22px;border-radius:5px;background:${c};border:1px solid rgba(255,255,255,0.15);"></span>`).join("")}
+          </div>
+          <div style="font-weight:700;font-size:14px;">${t.name}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${t.desc}</div>
+        `;
+        card.onclick = () => {
+          account.uiTheme = t.id;
+          applyUITheme(t.id);
+          persistState();
+          renderThemeSelectors();
+          renderMiniBoard();
+          renderBoard();
+          toast(`Theme: ${t.name}`);
+        };
+        uiWrap.appendChild(card);
+      });
+
+      const pWrap = document.getElementById("pieceStyleCards");
+      pWrap.innerHTML = "";
+      PIECE_STYLES.forEach(ps => {
+        const card = document.createElement("div");
+        card.className = "choice-card" + (account.pieceStyle === ps.id ? " selected" : "");
+        card.innerHTML = `
+          <div style="width:38px;height:38px;margin-bottom:8px;">${getPieceSVG("w", "n", ps.id)}</div>
+          <div style="font-weight:700;font-size:14px;">${ps.name}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${ps.desc}</div>
+        `;
+        card.onclick = () => {
+          account.pieceStyle = ps.id;
+          persistState();
+          renderThemeSelectors();
+          renderMiniBoard();
+          renderBoard();
+          toast(`Piece set: ${ps.name}`);
+        };
+        pWrap.appendChild(card);
+      });
+    }
+
+    function renderMiniBoard() {
+      const el = document.getElementById("heroMiniBoard");
+      el.innerHTML = "";
+      const c = new Chess();
+      const b = c.board();
+      for (let r = 0; r < 8; r++) {
+        for (let col = 0; col < 8; col++) {
+          const sq = document.createElement("div");
+          sq.className = "mini-sq";
+          sq.style.background = (r + col) % 2 === 0 ? "var(--sq-light)" : "var(--sq-dark)";
+          const p = b[r][col];
+          if (p) sq.innerHTML = getPieceSVG(p.color, p.type, account.pieceStyle);
+          el.appendChild(sq);
+        }
+      }
+    }
+
+    /* ================= BOT SETUP & READY OVERLAY ================= */
+    function populateBotDropdown() {
+      const sel = document.getElementById("botSelect");
+      sel.innerHTML = "";
+      BOTS.forEach((b, i) => {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = `${b.name} (${b.elo})`;
+        if (i === selectedBotIdx) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function changeBotPersonality(idx) {
+      selectedBotIdx = Number(idx);
+      const bot = BOTS[selectedBotIdx];
+      document.getElementById("topIcon").textContent = bot.icon;
+      document.getElementById("topName").textContent = bot.name;
+      document.getElementById("topElo").textContent = bot.elo;
+      document.getElementById("topSubtitle").textContent = bot.subtitle;
+      document.getElementById("chatHeaderTitle").textContent = `${bot.name} Chat`;
+      setBotChat(bot.name, bot.intro);
+      triggerNewMatchOverlay();
+    }
+
+    function setBotChat(sender, text) {
+      document.getElementById("botChatText").innerHTML = `<span>${sender}:</span> ${text}`;
+    }
+
+    function openPlayWithBot(idx) {
+      gameMode = "bot";
+      selectedBotIdx = idx;
+      populateBotDropdown();
+      changeBotPersonality(idx);
+      showView("play");
+    }
+
+    function openPassAndPlay() {
+      gameMode = "local";
+      document.getElementById("topIcon").textContent = "👥";
+      document.getElementById("topName").textContent = "Player 2";
+      document.getElementById("topElo").textContent = "Local";
+      document.getElementById("topSubtitle").textContent = "Same-Device Opponent";
+      document.getElementById("chatHeaderTitle").textContent = "Match Feed";
+      setBotChat("Referee", "Pass & Play mode ready. Choose White, Random, or Black.");
+      showView("play");
+      triggerNewMatchOverlay();
+    }
+
+    function chooseSide(side) {
+      chosenSide = side;
+      document.querySelectorAll(".side-opt").forEach(b => b.classList.remove("active"));
+      document.getElementById(`pick-${side}`).classList.add("active");
+    }
+
+    function triggerNewMatchOverlay() {
+      stopClock();
+      matchStarted = false;
+      game = new Chess();
+      selectedSq = null;
+      legalMoves = [];
+      lastMove = null;
+      whiteSeconds = 600;
+      blackSeconds = 600;
+      updateClockText();
+      updateEvalBar(0);
+      document.getElementById("pgnBox").textContent = "No moves yet.";
+      document.getElementById("readyOverlay").classList.remove("hidden");
+      renderBoard();
+    }
+
+    function confirmStartGame() {
+      playerColor = chosenSide === "r" ? (Math.random() < 0.5 ? "w" : "b") : chosenSide;
+      boardFlipped = playerColor === "b";
+      game = new Chess();
+      selectedSq = null;
+      legalMoves = [];
+      lastMove = null;
+      matchStarted = true;
+      gameRecorded = false;
+      whiteSeconds = 600;
+      blackSeconds = 600;
+      document.getElementById("readyOverlay").classList.add("hidden");
+      renderBoard();
+      updateStatus();
+      startClock();
+
+      if (gameMode === "bot" && playerColor === "b") {
+        setTimeout(runBotTurn, 400);
+      }
+    }
+
+    /* ================= TIMERS ================= */
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    function updateClockText() {
+      const topClock = document.getElementById("topClock");
+      const botClock = document.getElementById("bottomClock");
+      topClock.textContent = formatTime(boardFlipped ? whiteSeconds : blackSeconds);
+      botClock.textContent = formatTime(boardFlipped ? blackSeconds : whiteSeconds);
+
+      const isTopTurn = (boardFlipped && game.turn() === "w") || (!boardFlipped && game.turn() === "b");
+      topClock.classList.toggle("running", matchStarted && isTopTurn);
+      botClock.classList.toggle("running", matchStarted && !isTopTurn);
+    }
+
+    function startClock() {
+      stopClock();
+      clockInterval = setInterval(() => {
+        if (!matchStarted || game.game_over()) return;
+        if (game.turn() === "w") {
+          whiteSeconds = Math.max(0, whiteSeconds - 1);
+          if (whiteSeconds === 0) finishByTimeout("Black");
+        } else {
+          blackSeconds = Math.max(0, blackSeconds - 1);
+          if (blackSeconds === 0) finishByTimeout("White");
+        }
+        updateClockText();
+      }, 1000);
+    }
+
+    function stopClock() {
+      if (clockInterval) clearInterval(clockInterval);
+    }
+
+    function finishByTimeout(winner) {
+      stopClock();
+      matchStarted = false;
+      document.getElementById("turnIndicator").textContent = `${winner} Wins on Time`;
+      toast(`Time out! ${winner} wins.`);
+    }
+
+    /* ================= BOARD RENDER & MOVES ================= */
+    function renderBoard() {
+      const el = document.getElementById("chessBoard");
+      el.innerHTML = "";
+      const b = game.board();
+      const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+
+      for (let i = 0; i < 64; i++) {
+        const r = boardFlipped ? 7 - Math.floor(i / 8) : Math.floor(i / 8);
+        const c = boardFlipped ? 7 - (i % 8) : (i % 8);
+        const sqName = files[c] + (8 - r);
+        const isLight = (r + c) % 2 === 0;
+
+        const sq = document.createElement("div");
+        sq.className = "sq " + (isLight ? "light" : "dark");
+        if (selectedSq === sqName) sq.classList.add("selected");
+        if (lastMove && (lastMove.from === sqName || lastMove.to === sqName)) sq.classList.add("last-move");
+
+        const piece = b[r][c];
+        if (piece && piece.type === "k" && piece.color === game.turn() && game.in_check()) {
+          sq.classList.add("check");
+        }
+
+        if (piece) {
+          sq.innerHTML = getPieceSVG(piece.color, piece.type, account.pieceStyle);
+        }
+
+        const hint = legalMoves.find(m => m.to === sqName);
+        if (hint) {
+          const mark = document.createElement("div");
+          mark.className = piece ? "ring-hint" : "dot-hint";
+          sq.appendChild(mark);
+        }
+
+        sq.onclick = () => handleSquareTap(sqName);
+        el.appendChild(sq);
+      }
+    }
+
+    function handleSquareTap(sqName) {
+      if (!matchStarted || game.game_over()) return;
+      if (gameMode === "bot" && game.turn() !== playerColor) return;
+      if (gameMode === "online" && game.turn() !== playerColor) return;
+
+      const moveObj = legalMoves.find(m => m.to === sqName);
+      if (moveObj) {
+        const made = game.move({ from: selectedSq, to: sqName, promotion: "q" });
+        if (made) {
+          lastMove = { from: made.from, to: made.to };
+          selectedSq = null;
+          legalMoves = [];
+          renderBoard();
+          updateStatus();
+
+          if (gameMode === "online" && conn && conn.open) {
+            conn.send({ type: "move", from: made.from, to: made.to });
+          }
+
+          if (gameMode === "bot" && !game.game_over()) {
+            setTimeout(runBotTurn, 360);
+          }
+          return;
+        }
+      }
+
+      const p = game.get(sqName);
+      if (p && p.color === game.turn()) {
+        selectedSq = sqName;
+        legalMoves = game.moves({ square: sqName, verbose: true });
+      } else {
+        selectedSq = null;
+        legalMoves = [];
+      }
+      renderBoard();
+    }
+
+    function flipBoard() {
+      boardFlipped = !boardFlipped;
+      renderBoard();
+      updateClockText();
+    }
+
+    function undoMove() {
+      if (!matchStarted || gameMode === "online") return;
+      game.undo();
+      if (gameMode === "bot") game.undo();
+      selectedSq = null;
+      legalMoves = [];
+      lastMove = null;
+      renderBoard();
+      updateStatus();
+    }
+
+    function resignGame() {
+      if (!matchStarted || game.game_over()) return;
+      stopClock();
+      matchStarted = false;
+      document.getElementById("turnIndicator").textContent = "Resigned";
+      if (!gameRecorded) {
+        gameRecorded = true;
+        account.games += 1;
+        account.elo = Math.max(400, account.elo - 12);
+        persistState();
+      }
+      toast("You resigned the match.");
+    }
+
+    /* ================= EVAL BAR & BOT AI ================= */
+    const VALS = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+    function evalMaterial(chessInstance) {
+      const b = chessInstance.board();
+      let score = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (!p) continue;
+          score += p.color === "w" ? VALS[p.type] : -VALS[p.type];
+        }
+      }
+      return score;
+    }
+
+    function updateEvalBar(centipawns) {
+      const pawns = (centipawns / 100).toFixed(1);
+      document.getElementById("evalText").textContent = centipawns > 0 ? `+${pawns}` : pawns;
+      const pct = Math.max(8, Math.min(92, 50 + (centipawns / 100) * 5));
+      document.getElementById("evalFill").style.height = `${pct}%`;
+    }
+
+    function minimax(ch, depth, alpha, beta, isMax) {
+      if (depth === 0 || ch.game_over()) {
+        if (ch.in_checkmate()) return isMax ? -99999 : 99999;
+        return evalMaterial(ch);
+      }
+      const moves = ch.moves();
+      if (isMax) {
+        let best = -Infinity;
+        for (const m of moves) {
+          ch.move(m);
+          best = Math.max(best, minimax(ch, depth - 1, alpha, beta, false));
+          ch.undo();
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (const m of moves) {
+          ch.move(m);
+          best = Math.min(best, minimax(ch, depth - 1, alpha, beta, true));
+          ch.undo();
+          beta = Math.min(beta, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    function runBotTurn() {
+      if (!matchStarted || game.game_over()) return;
+      const bot = BOTS[selectedBotIdx];
+      const moves = game.moves({ verbose: true });
+      if (!moves.length) return;
+
+      const botIsWhite = game.turn() === "w";
+      let chosen;
+
+      if (Math.random() < bot.blunder) {
+        chosen = moves[Math.floor(Math.random() * moves.length)];
+      } else {
+        let bestScore = botIsWhite ? -Infinity : Infinity;
+        let bestList = [];
+        for (const m of moves) {
+          game.move(m);
+          const sc = minimax(game, bot.depth - 1, -Infinity, Infinity, !botIsWhite);
+          game.undo();
+          if ((botIsWhite && sc > bestScore) || (!botIsWhite && sc < bestScore)) {
+            bestScore = sc;
+            bestList = [m];
+          } else if (sc === bestScore) {
+            bestList.push(m);
+          }
+        }
+        chosen = bestList[Math.floor(Math.random() * bestList.length)];
+      }
+
+      const made = game.move(chosen);
+      if (made) {
+        lastMove = { from: made.from, to: made.to };
+        if (game.in_check()) {
+          setBotChat(bot.name, bot.checkLines[Math.floor(Math.random() * bot.checkLines.length)]);
+        } else if (made.captured) {
+          setBotChat(bot.name, bot.captureLines[Math.floor(Math.random() * bot.captureLines.length)]);
+        }
+        renderBoard();
+        updateStatus();
+      }
+    }
+
+    function updateStatus() {
+      updateClockText();
+      updateEvalBar(evalMaterial(game));
+
+      const pgn = game.pgn();
+      document.getElementById("pgnBox").textContent = pgn || "No moves yet.";
+      const turnEl = document.getElementById("turnIndicator");
+
+      if (game.in_checkmate()) {
+        stopClock();
+        const winner = game.turn() === "w" ? "Black" : "White";
+        turnEl.textContent = `Checkmate · ${winner} Wins`;
+        if (!gameRecorded) {
+          gameRecorded = true;
+          account.games += 1;
+          const playerWon = (winner === "White" && playerColor === "w") || (winner === "Black" && playerColor === "b");
+          if (playerWon) {
+            account.wins += 1;
+            account.elo += 15;
+          } else {
+            account.elo = Math.max(400, account.elo - 12);
+          }
+          persistState();
+        }
+      } else if (game.in_draw()) {
+        stopClock();
+        turnEl.textContent = "Draw";
+        if (!gameRecorded) {
+          gameRecorded = true;
+          account.games += 1;
+          persistState();
+        }
+      } else {
+        turnEl.textContent = game.turn() === "w" ? "White to Move" : "Black to Move";
+      }
+    }
+
+    /* ================= PEERJS 6-CHARACTER MULTIPLAYER ================= */
+    let peer = null;
+    let conn = null;
+
+    function makeSixCharCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function initPeer() {
+      const code = makeSixCharCode();
+      peer = new Peer("PC-" + code);
+      peer.on("open", () => {
+        document.getElementById("roomCodeOut").value = code;
+        document.getElementById("peerStatus").textContent = "Status: Online · Share your 6-character code";
+      });
+      peer.on("connection", incoming => {
+        conn = incoming;
+        bindPeerMatch("w");
+      });
+    }
+
+    function copyRoomCode() {
+      const val = document.getElementById("roomCodeOut").value;
+      navigator.clipboard?.writeText(val);
+      toast(`Copied room code: ${val}`);
+    }
+
+    function joinPeerRoom() {
+      const raw = document.getElementById("roomCodeIn").value.trim().toUpperCase();
+      if (raw.length !== 6 || !peer) {
+        toast("Enter a valid 6-character room code.");
+        return;
+      }
+      conn = peer.connect("PC-" + raw);
+      bindPeerMatch("b");
+    }
+
+    function bindPeerMatch(color) {
+      conn.on("open", () => {
+        gameMode = "online";
+        playerColor = color;
+        boardFlipped = color === "b";
+        game = new Chess();
+        matchStarted = true;
+        gameRecorded = false;
+        whiteSeconds = 600;
+        blackSeconds = 600;
+        document.getElementById("readyOverlay").classList.add("hidden");
+        document.getElementById("topIcon").textContent = "🌐";
+        document.getElementById("topName").textContent = "Online Opponent";
+        document.getElementById("topElo").textContent = "Live";
+        document.getElementById("topSubtitle").textContent = "PeerJS Direct Room";
+        setBotChat("Room", "Connected! Live multiplayer game started.");
+        showView("play");
+        renderBoard();
+        updateStatus();
+        startClock();
+      });
+
+      conn.on("data", msg => {
+        if (msg.type === "move") {
+          const made = game.move({ from: msg.from, to: msg.to, promotion: "q" });
+          if (made) {
+            lastMove = { from: made.from, to: made.to };
+            renderBoard();
+            updateStatus();
+          }
+        }
+      });
+    }
+
+    /* ================= BOOT ================= */
+    document.getElementById("brandSvg").innerHTML = getPieceSVG("w", "n", "staunton");
+    document.getElementById("overlaySvg").innerHTML = getPieceSVG("w", "n", "staunton");
+    loadState();
+    populateBotDropdown();
+    renderThemeSelectors();
+    renderMiniBoard();
+    renderBoard();
+  </script>
+</body>
+</html>
