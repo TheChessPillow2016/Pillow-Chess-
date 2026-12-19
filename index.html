@@ -258,11 +258,16 @@
       <section class="view" id="view-account">
         <div class="panel-box">
           <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">Player Account &amp; ELO</h2>
-          <p style="font-size:13px;color:var(--text-muted);margin-bottom:18px;">Your username, ELO rating, and preferences save automatically without sign-in errors.</p>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:18px;">Saved locally in this browser (not real server authentication). Both fields are required.</p>
+
+          <div style="margin-bottom:12px;">
+            <label class="field-label">1. Username or Gmail</label>
+            <input class="text-input" id="accIdInput" maxlength="64" placeholder="GuestPlayer or name@gmail.com" autocomplete="username" />
+          </div>
 
           <div style="margin-bottom:14px;">
-            <label class="field-label">Player Username</label>
-            <input class="text-input" id="accNameInput" maxlength="20" placeholder="Enter your username" />
+            <label class="field-label">2. Password</label>
+            <input class="text-input" type="password" id="accPassInput" maxlength="64" placeholder="At least 6 characters" autocomplete="current-password" />
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;">
@@ -372,6 +377,8 @@
     /* ================= APP STATE ================= */
     let account = {
       username: "GuestPlayer",
+      emailOrUser: "",
+      passHash: "",
       elo: 1200,
       wins: 0,
       games: 0,
@@ -396,6 +403,11 @@
     let clockInterval = null;
 
     /* ================= ACCOUNT & STORAGE ================= */
+    async function hashPass(pw) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem("pillow_chess_v3");
@@ -413,24 +425,46 @@
     }
 
     function syncAccountDisplays() {
-      document.getElementById("sideName").textContent = account.username;
+      const label = account.emailOrUser || account.username || "GuestPlayer";
+      document.getElementById("sideName").textContent = label;
       document.getElementById("sideElo").textContent = account.elo;
-      document.getElementById("hdrName").textContent = account.username === "GuestPlayer" ? "Sign In" : account.username;
+      document.getElementById("hdrName").textContent = label === "GuestPlayer" ? "Sign In" : label;
       document.getElementById("hdrElo").textContent = account.elo;
-      document.getElementById("bottomName").textContent = account.username;
+      document.getElementById("bottomName").textContent = label;
       document.getElementById("bottomElo").textContent = account.elo;
 
-      document.getElementById("accNameInput").value = account.username;
+      document.getElementById("accIdInput").value = account.emailOrUser || "";
+      document.getElementById("accPassInput").value = "";
       document.getElementById("accEloVal").textContent = account.elo;
       document.getElementById("accWinsVal").textContent = account.wins;
       document.getElementById("accGamesVal").textContent = account.games;
     }
 
-    function saveAccount() {
-      const val = document.getElementById("accNameInput").value.trim();
-      account.username = val || "GuestPlayer";
+    async function saveAccount() {
+      const idVal = document.getElementById("accIdInput").value.trim();
+      const passVal = document.getElementById("accPassInput").value;
+
+      if (!idVal) {
+        toast("Enter a username or Gmail first.");
+        return;
+      }
+      if (passVal.length < 6) {
+        toast("Password must be at least 6 characters.");
+        return;
+      }
+
+      const digest = await hashPass(passVal);
+      if (account.passHash && account.emailOrUser === idVal && account.passHash !== digest) {
+        toast("Wrong password for this account.");
+        return;
+      }
+
+      account.emailOrUser = idVal;
+      account.username = idVal.split("@")[0] || idVal;
+      account.passHash = digest;
       persistState();
-      toast("Account profile saved!");
+      document.getElementById("accPassInput").value = "";
+      toast("Account saved locally!");
     }
 
     function resetElo() {
@@ -838,10 +872,8 @@
       const moves = game.moves({ verbose: true });
       if (!moves.length) return;
 
-      // 1. Try opening book first for varied, realistic openings
       let chosen = typeof getBookMove === "function" ? getBookMove(game) : null;
 
-      // 2. Otherwise fall back to minimax
       if (!chosen) {
         const botIsWhite = game.turn() === "w";
         if (Math.random() < bot.blunder) {
@@ -1001,7 +1033,7 @@
     renderMiniBoard();
     renderBoard();
   </script>
-  <script src="timemachine.js?v=5"></script>
+  <script src="timemachine.js?v=12"></script>
   <script src="savecode.js"></script>
 </body>
 </html>
