@@ -285,9 +285,10 @@
             </div>
           </div>
 
-          <div style="display:flex;gap:10px;">
-            <button class="btn-sky" style="flex:1;" onclick="saveAccount()">Save Account</button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn-sky" style="flex:1;min-width:140px;" onclick="saveAccount()">Save Account</button>
             <button class="btn-slate" onclick="resetElo()">Reset ELO (1200)</button>
+            <button class="btn-slate" onclick="logoutAccount()">Log Out</button>
           </div>
 
           <div style="display:flex;gap:10px;margin-top:14px;">
@@ -473,6 +474,16 @@
       account.games = 0;
       persistState();
       toast("ELO reset to 1200.");
+    }
+
+    function logoutAccount() {
+      account.emailOrUser = "";
+      account.username = "GuestPlayer";
+      account.passHash = "";
+      persistState();
+      document.getElementById("accIdInput").value = "";
+      document.getElementById("accPassInput").value = "";
+      toast("Logged out locally.");
     }
 
     function toast(msg) {
