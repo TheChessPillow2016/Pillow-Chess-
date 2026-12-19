@@ -2,34 +2,57 @@
 (function () {
   const TIME_MACHINE_VERSIONS = [
     {
+      id: "current",
       badge: "CURRENT",
-      isCurrent: true,
       title: "Alpha 1.0.1",
       description: "Added Export/Import Profile Save Codes (no Firebase required), plus Time Machine.",
-      url: null
+      rootHref: "./",
+      archiveHref: "../../"
     },
     {
+      id: "alpha-1-0",
       badge: "ARCHIVED",
-      isCurrent: false,
       title: "Alpha 1.0 (v2)",
       description: "Midnight Lavender redesign, sidebar UI, 20-move opening book & custom SVG pieces.",
-      url: "./versions/alpha-1.0/"
+      rootHref: "./versions/alpha-1.0/",
+      archiveHref: "./"
     },
     {
+      id: "indev-v1",
       badge: "ARCHIVED",
-      isCurrent: false,
       title: "Indev (v1)",
       description: "The original single-screen Slate Navy build with bot personalities & live chat.",
-      url: "https://share.htmlput.com/p/04nhjwvz7h"
+      externalHref: "https://share.htmlput.com/p/04nhjwvz7h"
     },
     {
+      id: "giant-knight",
       badge: "EASTER EGG",
-      isCurrent: false,
       title: "The Giant Knight Incident",
       description: "What happens when you forget to copy style.css into a new folder.",
-      url: "./versions/giant-knight/"
+      rootHref: "./versions/giant-knight/",
+      archiveHref: "../giant-knight/"
     }
   ];
+
+  function isInArchiveSubfolder() {
+    if (typeof window.TIME_MACHINE_BASE === "string" && window.TIME_MACHINE_BASE.trim() !== "") {
+      return window.TIME_MACHINE_BASE.replace(/\/+$/, "") === "../..";
+    }
+    return /\/versions\/[^/]+\/?$/.test(window.location.pathname);
+  }
+
+  function resolveVersionAction(v) {
+    if (v.externalHref) {
+      return { href: v.externalHref, target: "_blank", rel: "noopener", label: `▶ Launch ${v.title}` };
+    }
+    const inArchive = isInArchiveSubfolder();
+    const isCurrentBuild = (!inArchive && v.id === "current") || (inArchive && v.id === "alpha-1-0");
+    if (isCurrentBuild) {
+      return { current: true, label: "You are here" };
+    }
+    const href = inArchive ? v.archiveHref : v.rootHref;
+    return { href, target: "_self", rel: "", label: `▶ Launch ${v.title}` };
+  }
 
   function injectStyles() {
     if (document.getElementById("tm-styles")) return;
@@ -136,18 +159,21 @@
 
   function injectModal() {
     if (document.getElementById("time-machine-modal")) return;
-    const itemsHtml = TIME_MACHINE_VERSIONS.map((v) => `
-      <div class="tm-item ${v.isCurrent ? "tm-current" : ""}">
-        <div class="tm-badge ${v.isCurrent ? "" : "tm-old"}">${v.badge}</div>
-        <div class="tm-title">${v.title}</div>
-        <div class="tm-desc">${v.description}</div>
-        ${
-          v.isCurrent
-            ? `<span class="tm-status">You are here</span>`
-            : `<a href="${v.url}" target="_blank" rel="noopener" class="tm-launch">▶ Launch ${v.title}</a>`
-        }
-      </div>
-    `).join("");
+    const itemsHtml = TIME_MACHINE_VERSIONS.map((v) => {
+      const action = resolveVersionAction(v);
+      return `
+        <div class="tm-item ${action.current ? "tm-current" : ""}">
+          <div class="tm-badge ${action.current ? "" : "tm-old"}">${v.badge}</div>
+          <div class="tm-title">${v.title}</div>
+          <div class="tm-desc">${v.description}</div>
+          ${
+            action.current
+              ? `<span class="tm-status">${action.label}</span>`
+              : `<a href="${action.href}" target="${action.target}" ${action.rel ? `rel="${action.rel}"` : ""} class="tm-launch">${action.label}</a>`
+          }
+        </div>
+      `;
+    }).join("");
 
     const overlay = document.createElement("div");
     overlay.id = "time-machine-modal";
