@@ -1,4 +1,4 @@
-:root {
+root {
   --bg-body: #0b1120;
   --bg-sidebar: #0f172a;
   --bg-card: #162033;
@@ -20,8 +20,7 @@
 body.theme-void {
   --bg-body: #050505;
   --bg-sidebar: #0a0a0a;
-  --bg-card: #121212;
-  --bg-card-hover: #1c1c1c;
+  --bg-c --bg-card-hover: #1c1c1c;
   --bg-input: #080808;
   --border: #27272a;
   --accent: #e4e4e7;
