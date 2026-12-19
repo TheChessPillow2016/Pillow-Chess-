@@ -28,6 +28,13 @@
       description: "The original single-screen Slate Navy build with bot personalities & live chat.",
       url: "https://share.htmlput.com/p/04nhjwvz7h"
     }
+    {
+      badge: "EASTER EGG",
+      isCurrent: false,
+      title: "The Giant Knight Incident",
+      description: "What happens when you forget to copy style.css into a new folder.",
+      url: "./versions/giant-knight/"
+    }
   ];
 
   function injectStyles() {
