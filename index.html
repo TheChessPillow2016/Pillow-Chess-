@@ -37,6 +37,7 @@
         <button class="nav-btn" id="nav-online" onclick="showView('online')">🌐 Multiplayer</button>
         <button class="nav-btn" id="nav-themes" onclick="showView('themes')">🎨 Themes &amp; Sets</button>
         <button class="nav-btn" id="nav-account" onclick="showView('account')">👤 Account</button>
+        <button class="nav-btn" id="time-machine-btn" onclick="openTimeMachine()">🕰️ Time Machine</button>
       </div>
     </div>
 
@@ -442,9 +443,6 @@
       clearTimeout(window._t);
       window._t = setTimeout(() => { el.style.display = "none"; }, 2500);
     }
-    <button class="nav-item" id="time-machine-btn" onclick="openTimeMachine()">
-  🕰️ Time Machine
-</button>
 
     /* ================= NAVIGATION ================= */
     function showView(id) {
