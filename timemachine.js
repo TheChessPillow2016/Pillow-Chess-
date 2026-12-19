@@ -27,7 +27,7 @@
       title: "Indev (v1)",
       description: "The original single-screen Slate Navy build with bot personalities & live chat.",
       url: "https://share.htmlput.com/p/04nhjwvz7h"
-    }
+    },
     {
       badge: "EASTER EGG",
       isCurrent: false,
