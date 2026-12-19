@@ -10,9 +10,16 @@
     {
       badge: "CURRENT",
       isCurrent: true,
+      title: "Alpha 1.0.1",
+      description: "Added Export/Import Profile Save Codes (no Firebase required), plus Time Machine.",
+      url: null
+    },
+    {
+      badge: "ARCHIVED",
+      isCurrent: false,
       title: "Alpha 1.0 (v2)",
       description: "Midnight Lavender redesign, sidebar UI, 20-move opening book & custom SVG pieces.",
-      url: null
+      url: "./versions/alpha-1.0/"
     },
     {
       badge: "ARCHIVED",
