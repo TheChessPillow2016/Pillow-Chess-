@@ -1,10 +1,4 @@
-/* Pillow Chess — Time Machine (timemachine.js)
- * Self-contained modal, styles, and navigation for archived builds.
- * Usage in index.html:
- *   1. Add sidebar button: <button class="nav-btn" id="time-machine-btn" onclick="openTimeMachine()">🕰️ Time Machine</button>
- *   2. Before </body> add: <script src="timemachine.js"></script>
- */
-
+/* Pillow Chess — Time Machine (timemachine.js) */
 (function () {
   const TIME_MACHINE_VERSIONS = [
     {
@@ -37,126 +31,6 @@
     }
   ];
 
-  function injectStyles() {
-    if (document.getElementById("tm-styles")) return;
-    const style = document.createElement("style");
-    style.id = "tm-styles";
-    style.textContent = `
-      .tm-overlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(10, 10, 22, 0.78);
-        backdrop-filter: blur(6px);
-        -webkit-backdrop-filter: blur(6px);
-        z-index: 9999;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-      }
-      .tm-overlay.active {
-        display: flex;
-      }
-      .tm-card {
-        background: #1b1829;
-        border: 1px solid rgba(167, 139, 250, 0.25);
-        border-radius: 16px;
-        width: 100%;
-        max-width: 440px;
-        padding: 20px;
-        color: #f3f0ff;
-        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      }
-      .tm-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        margin-bottom: 16px;
-      }
-      .tm-header h2 {
-        margin: 0;
-        font-size: 1.25rem;
-      }
-      .tm-header p {
-        margin: 4px 0 0;
-        font-size: 0.85rem;
-        color: #a19bb8;
-      }
-      .tm-close {
-        background: transparent;
-        border: none;
-        color: #a19bb8;
-        font-size: 1.2rem;
-        cursor: pointer;
-        padding: 4px 8px;
-        line-height: 1;
-      }
-      .tm-close:hover {
-        color: #ffffff;
-      }
-      .tm-timeline {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      .tm-item {
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        padding: 14px;
-      }
-      .tm-item.tm-current {
-        border-color: rgba(167, 139, 250, 0.45);
-        background: rgba(139, 92, 246, 0.1);
-      }
-      .tm-badge {
-        display: inline-block;
-        font-size: 0.68rem;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        padding: 2px 8px;
-        border-radius: 999px;
-        background: #8b5cf6;
-        color: #ffffff;
-        margin-bottom: 6px;
-      }
-      .tm-badge.tm-old {
-        background: #475569;
-      }
-      .tm-title {
-        font-size: 1.05rem;
-        font-weight: 600;
-        margin-bottom: 4px;
-      }
-      .tm-desc {
-        font-size: 0.84rem;
-        color: #b8b2cf;
-        margin-bottom: 10px;
-        line-height: 1.4;
-      }
-      .tm-status {
-        font-size: 0.78rem;
-        color: #c4b5fd;
-        font-weight: 600;
-      }
-      .tm-launch {
-        display: inline-block;
-        padding: 7px 14px;
-        border-radius: 8px;
-        background: #7c3aed;
-        color: #ffffff;
-        text-decoration: none;
-        font-size: 0.84rem;
-        font-weight: 600;
-      }
-      .tm-launch:hover {
-        background: #6d28d9;
-      }
-    `;
-    document.head.appendChild(style);
-  }
-
   function injectModal() {
     if (document.getElementById("time-machine-modal")) return;
 
@@ -177,9 +51,7 @@
     overlay.id = "time-machine-modal";
     overlay.className = "tm-overlay";
     overlay.addEventListener("click", (event) => {
-      if (event.target.id === "time-machine-modal") {
-        closeTimeMachine();
-      }
+      if (event.target.id === "time-machine-modal") closeTimeMachine();
     });
 
     overlay.innerHTML = `
@@ -191,23 +63,20 @@
           </div>
           <button class="tm-close" type="button" aria-label="Close Time Machine" onclick="closeTimeMachine()">✕</button>
         </div>
-        <div class="tm-timeline">
-          ${itemsHtml}
-        </div>
+        <div class="tm-timeline">${itemsHtml}</div>
       </div>
     `;
-
     document.body.appendChild(overlay);
   }
 
   function initTimeMachine() {
-    injectStyles();
     injectModal();
   }
 
   window.openTimeMachine = function () {
     initTimeMachine();
-    document.getElementById("time-machine-modal").classList.add("active");
+    const modal = document.getElementById("time-machine-modal");
+    if (modal) modal.classList.add("active");
   };
 
   window.closeTimeMachine = function (event) {
