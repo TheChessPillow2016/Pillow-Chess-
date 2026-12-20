@@ -55,7 +55,7 @@
       <div class="header-left">
         <div>
           <div class="header-title">Pillow Chess</div>
-          <div class="header-sub">Soft Aesthetics · Sharp Tactics</div>
+          <div class="header-sub">Soft Aesthetics · Sharp Tactics · v1.1.3</div>
         </div>
       </div>
       <div class="header-right">
@@ -405,6 +405,7 @@
     let whiteSeconds = INITIAL_CLOCK_SECONDS;
     let blackSeconds = INITIAL_CLOCK_SECONDS;
     let clockInterval = null;
+    let botTimer = null;
 
     /* ================= ACCOUNT & STORAGE ================= */
     async function hashPass(pw) {
@@ -576,6 +577,27 @@
       }
     }
 
+    /* ================= BOT TIMER GUARDS ================= */
+    function clearBotTimer() {
+      if (botTimer) {
+        clearTimeout(botTimer);
+        botTimer = null;
+      }
+    }
+
+    function scheduleBotTurn(delay = 360) {
+      clearBotTimer();
+      const expectedMode = gameMode;
+      const expectedColor = playerColor;
+      botTimer = setTimeout(() => {
+        botTimer = null;
+        if (!matchStarted || game.game_over()) return;
+        if (gameMode !== "bot" || gameMode !== expectedMode) return;
+        if (game.turn() === expectedColor) return;
+        runBotTurn();
+      }, delay);
+    }
+
     /* ================= BOT SETUP & READY OVERLAY ================= */
     function populateBotDropdown() {
       const sel = document.getElementById("botSelect");
@@ -592,6 +614,7 @@
     }
 
     function changeBotPersonality(idx) {
+      clearBotTimer();
       selectedBotIdx = Number(idx);
       const bot = BOTS[selectedBotIdx];
       if (!bot) return;
@@ -611,6 +634,7 @@
     }
 
     function openPlayWithBot(idx) {
+      clearBotTimer();
       gameMode = "bot";
       syncAccountDisplays();
       selectedBotIdx = idx;
@@ -620,6 +644,7 @@
     }
 
     function openPassAndPlay() {
+      clearBotTimer();
       gameMode = "local";
       syncAccountDisplays();
       document.getElementById("topIcon").textContent = "👥";
@@ -639,6 +664,7 @@
     }
 
     function triggerNewMatchOverlay() {
+      clearBotTimer();
       stopClock();
       matchStarted = false;
       game = new Chess();
@@ -656,6 +682,7 @@
     }
 
     function confirmStartGame() {
+      clearBotTimer();
       playerColor = chosenSide === "r" ? (Math.random() < 0.5 ? "w" : "b") : chosenSide;
       boardFlipped = playerColor === "b";
       game = new Chess();
@@ -672,7 +699,7 @@
       startClock();
 
       if (gameMode === "bot" && playerColor === "b") {
-        setTimeout(runBotTurn, 400);
+        scheduleBotTurn(400);
       }
     }
 
@@ -717,9 +744,22 @@
     }
 
     function finishByTimeout(winner) {
+      clearBotTimer();
       stopClock();
       matchStarted = false;
       document.getElementById("turnIndicator").textContent = `${winner} Wins on Time`;
+      if (gameMode !== "local" && !gameRecorded) {
+        gameRecorded = true;
+        account.games += 1;
+        const playerWon = (winner === "White" && playerColor === "w") || (winner === "Black" && playerColor === "b");
+        if (playerWon) {
+          account.wins += 1;
+          account.elo += 15;
+        } else {
+          account.elo = Math.max(400, account.elo - 12);
+        }
+        persistState();
+      }
       toast(`Time out! ${winner} wins.`);
     }
 
@@ -782,7 +822,7 @@
           }
 
           if (gameMode === "bot" && !game.game_over()) {
-            setTimeout(runBotTurn, 360);
+            scheduleBotTurn(360);
           }
           return;
         }
@@ -806,18 +846,21 @@
     }
 
     function undoMove() {
-      if (!matchStarted || gameMode === "online") return;
+      if (!matchStarted || gameMode === "online" || game.game_over()) return;
+      clearBotTimer();
       game.undo();
-      if (gameMode === "bot") game.undo();
+      if (gameMode === "bot" && game.turn() !== playerColor) game.undo();
       selectedSq = null;
       legalMoves = [];
-      lastMove = null;
+      const history = game.history({ verbose: true });
+      lastMove = history.length ? { from: history[history.length - 1].from, to: history[history.length - 1].to } : null;
       renderBoard();
       updateStatus();
     }
 
     function resignGame() {
       if (!matchStarted || game.game_over()) return;
+      clearBotTimer();
       stopClock();
       matchStarted = false;
       document.getElementById("turnIndicator").textContent = "Resigned";
@@ -886,7 +929,7 @@
     }
 
     function runBotTurn() {
-      if (!matchStarted || game.game_over()) return;
+      if (!matchStarted || game.game_over() || gameMode !== "bot") return;
       const bot = BOTS[selectedBotIdx];
       const moves = game.moves({ verbose: true });
       if (!moves.length) return;
@@ -941,6 +984,7 @@
       const turnEl = document.getElementById("turnIndicator");
 
       if (game.in_checkmate()) {
+        clearBotTimer();
         stopClock();
         matchStarted = false;
         const winner = game.turn() === "w" ? "Black" : "White";
@@ -958,9 +1002,10 @@
           persistState();
         }
       } else if (game.in_draw()) {
+        clearBotTimer();
         stopClock();
         matchStarted = false;
-        turnEl.textContent = "Draw";
+        turnEl.textContent = game.in_stalemate() ? "Stalemate · Draw" : "Draw";
         if (gameMode !== "local" && !gameRecorded) {
           gameRecorded = true;
           account.games += 1;
@@ -1009,8 +1054,11 @@
     function copyRoomCode() {
       const val = document.getElementById("roomCodeOut").value;
       if (!val || val === "Connecting...") return;
-      navigator.clipboard?.writeText(val);
-      toast(`Copied room code: ${val}`);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(val).then(() => toast(`Copied room code: ${val}`)).catch(() => toast(`Room code: ${val}`));
+      } else {
+        toast(`Room code: ${val}`);
+      }
     }
 
     function joinPeerRoom() {
@@ -1033,6 +1081,7 @@
 
       const startMatchOnce = () => {
         if (gameMode === "online" && matchStarted) return;
+        clearBotTimer();
         gameMode = "online";
         syncAccountDisplays();
         playerColor = color;
@@ -1064,7 +1113,7 @@
       }
 
       conn.on("data", msg => {
-        if (!msg || typeof msg !== "object") return;
+        if (!msg || typeof msg !== "object" || gameMode !== "online" || !matchStarted || game.game_over()) return;
         if (msg.type === "move") {
           const made = game.move({ from: msg.from, to: msg.to, promotion: "q" });
           if (made) {
