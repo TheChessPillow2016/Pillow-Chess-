@@ -337,6 +337,8 @@
     }
 
     /* ================= BOTS & THEMES DATA ================= */
+    const INITIAL_CLOCK_SECONDS = 600;
+
     const BOTS = [
       {
         name: "Pillow Pup", elo: 600, subtitle: "Cozy Beginner", icon: "♙", depth: 1, blunder: 0.42,
@@ -376,7 +378,7 @@
     ];
 
     /* ================= APP STATE ================= */
-    let account = {
+    const DEFAULT_ACCOUNT = {
       username: "GuestPlayer",
       emailOrUser: "",
       passHash: "",
@@ -386,6 +388,8 @@
       uiTheme: "default",
       pieceStyle: "staunton"
     };
+
+    let account = { ...DEFAULT_ACCOUNT };
 
     let game = new Chess();
     let selectedBotIdx = 2;
@@ -399,8 +403,8 @@
     let matchStarted = false;
     let gameRecorded = false;
 
-    let whiteSeconds = 600;
-    let blackSeconds = 600;
+    let whiteSeconds = INITIAL_CLOCK_SECONDS;
+    let blackSeconds = INITIAL_CLOCK_SECONDS;
     let clockInterval = null;
 
     /* ================= ACCOUNT & STORAGE ================= */
@@ -410,10 +414,12 @@
     }
 
     function loadState() {
+      let next = { ...DEFAULT_ACCOUNT };
       try {
         const raw = localStorage.getItem("pillow_chess_v3");
-        if (raw) account = { ...account, ...JSON.parse(raw) };
+        if (raw) next = { ...next, ...JSON.parse(raw) };
       } catch (e) {}
+      account = next;
       applyUITheme(account.uiTheme);
       syncAccountDisplays();
     }
@@ -433,6 +439,7 @@
       document.getElementById("hdrElo").textContent = account.elo;
       document.getElementById("bottomName").textContent = label;
       document.getElementById("bottomElo").textContent = account.elo;
+      document.getElementById("bottomSubtitle").textContent = gameMode === "local" ? "Player 1" : "You";
 
       document.getElementById("accIdInput").value = account.emailOrUser || "";
       document.getElementById("accPassInput").value = "";
@@ -509,7 +516,9 @@
     /* ================= THEMES & MINI BOARD ================= */
     function applyUITheme(id) {
       const t = UI_THEMES.find(x => x.id === id) || UI_THEMES[0];
-      document.body.className = t.className;
+      const themeClasses = UI_THEMES.map(x => x.className).filter(Boolean);
+      if (themeClasses.length) document.body.classList.remove(...themeClasses);
+      if (t.className) document.body.classList.add(t.className);
     }
 
     function renderThemeSelectors() {
@@ -612,6 +621,7 @@
 
     function openPlayWithBot(idx) {
       gameMode = "bot";
+      syncAccountDisplays();
       selectedBotIdx = idx;
       populateBotDropdown();
       changeBotPersonality(idx);
@@ -620,6 +630,7 @@
 
     function openPassAndPlay() {
       gameMode = "local";
+      syncAccountDisplays();
       document.getElementById("topIcon").textContent = "👥";
       document.getElementById("topName").textContent = "Player 2";
       document.getElementById("topElo").textContent = "Local";
@@ -643,8 +654,8 @@
       selectedSq = null;
       legalMoves = [];
       lastMove = null;
-      whiteSeconds = 600;
-      blackSeconds = 600;
+      whiteSeconds = INITIAL_CLOCK_SECONDS;
+      blackSeconds = INITIAL_CLOCK_SECONDS;
       updateClockText();
       updateEvalBar(0);
       document.getElementById("openingLabel").textContent = "Starting Position";
@@ -662,8 +673,8 @@
       lastMove = null;
       matchStarted = true;
       gameRecorded = false;
-      whiteSeconds = 600;
-      blackSeconds = 600;
+      whiteSeconds = INITIAL_CLOCK_SECONDS;
+      blackSeconds = INITIAL_CLOCK_SECONDS;
       document.getElementById("readyOverlay").classList.add("hidden");
       renderBoard();
       updateStatus();
@@ -708,7 +719,10 @@
     }
 
     function stopClock() {
-      if (clockInterval) clearInterval(clockInterval);
+      if (clockInterval) {
+        clearInterval(clockInterval);
+        clockInterval = null;
+      }
     }
 
     function finishByTimeout(winner) {
@@ -816,7 +830,10 @@
       stopClock();
       matchStarted = false;
       document.getElementById("turnIndicator").textContent = "Resigned";
-      if (!gameRecorded) {
+      if (gameMode === "online" && conn && conn.open) {
+        try { conn.send({ type: "resign" }); } catch (e) {}
+      }
+      if (gameMode !== "local" && !gameRecorded) {
         gameRecorded = true;
         account.games += 1;
         account.elo = Math.max(400, account.elo - 12);
@@ -934,9 +951,10 @@
 
       if (game.in_checkmate()) {
         stopClock();
+        matchStarted = false;
         const winner = game.turn() === "w" ? "Black" : "White";
         turnEl.textContent = `Checkmate · ${winner} Wins`;
-        if (!gameRecorded) {
+        if (gameMode !== "local" && !gameRecorded) {
           gameRecorded = true;
           account.games += 1;
           const playerWon = (winner === "White" && playerColor === "w") || (winner === "Black" && playerColor === "b");
@@ -950,8 +968,9 @@
         }
       } else if (game.in_draw()) {
         stopClock();
+        matchStarted = false;
         turnEl.textContent = "Draw";
-        if (!gameRecorded) {
+        if (gameMode !== "local" && !gameRecorded) {
           gameRecorded = true;
           account.games += 1;
           persistState();
@@ -972,45 +991,69 @@
       return out;
     }
 
-    function initPeer() {
+    function initPeer(onReady) {
+      if (peer && !peer.destroyed) {
+        if (peer.open && typeof onReady === "function") onReady();
+        return;
+      }
       const code = makeSixCharCode();
+      document.getElementById("peerStatus").textContent = "Status: Connecting to PeerJS...";
       peer = new Peer("PC-" + code);
       peer.on("open", () => {
         document.getElementById("roomCodeOut").value = code;
         document.getElementById("peerStatus").textContent = "Status: Online · Share your 6-character code";
+        if (typeof onReady === "function") onReady();
       });
       peer.on("connection", incoming => {
-        conn = incoming;
-        bindPeerMatch("w");
+        bindPeerMatch("w", incoming);
+      });
+      peer.on("error", () => {
+        document.getElementById("peerStatus").textContent = "Status: Connection error · Try refreshing";
+      });
+      peer.on("close", () => {
+        peer = null;
       });
     }
 
     function copyRoomCode() {
       const val = document.getElementById("roomCodeOut").value;
+      if (!val || val === "Connecting...") return;
       navigator.clipboard?.writeText(val);
       toast(`Copied room code: ${val}`);
     }
 
     function joinPeerRoom() {
       const raw = document.getElementById("roomCodeIn").value.trim().toUpperCase();
-      if (raw.length !== 6 || !peer) {
+      if (raw.length !== 6) {
         toast("Enter a valid 6-character room code.");
         return;
       }
-      conn = peer.connect("PC-" + raw);
-      bindPeerMatch("b");
+      initPeer(() => {
+        const outgoing = peer.connect("PC-" + raw);
+        bindPeerMatch("b", outgoing);
+      });
     }
 
-    function bindPeerMatch(color) {
-      conn.on("open", () => {
+    function bindPeerMatch(color, nextConn) {
+      if (conn && conn !== nextConn) {
+        try { conn.close(); } catch (e) {}
+      }
+      conn = nextConn;
+
+      const startMatchOnce = () => {
+        if (gameMode === "online" && matchStarted) return;
         gameMode = "online";
+        syncAccountDisplays();
         playerColor = color;
         boardFlipped = color === "b";
         game = new Chess();
+        selectedSq = null;
+        legalMoves = [];
+        lastMove = null;
         matchStarted = true;
         gameRecorded = false;
-        whiteSeconds = 600;
-        blackSeconds = 600;
+        whiteSeconds = INITIAL_CLOCK_SECONDS;
+        blackSeconds = INITIAL_CLOCK_SECONDS;
         document.getElementById("readyOverlay").classList.add("hidden");
         document.getElementById("topIcon").textContent = "🌐";
         document.getElementById("topName").textContent = "Online Opponent";
@@ -1021,9 +1064,16 @@
         renderBoard();
         updateStatus();
         startClock();
-      });
+      };
+
+      if (conn.open) {
+        startMatchOnce();
+      } else {
+        conn.on("open", startMatchOnce);
+      }
 
       conn.on("data", msg => {
+        if (!msg || typeof msg !== "object") return;
         if (msg.type === "move") {
           const made = game.move({ from: msg.from, to: msg.to, promotion: "q" });
           if (made) {
@@ -1031,6 +1081,27 @@
             renderBoard();
             updateStatus();
           }
+        } else if (msg.type === "resign") {
+          stopClock();
+          matchStarted = false;
+          document.getElementById("turnIndicator").textContent = "Opponent Resigned";
+          if (!gameRecorded) {
+            gameRecorded = true;
+            account.games += 1;
+            account.wins += 1;
+            account.elo += 15;
+            persistState();
+          }
+          toast("Opponent resigned! You win.");
+        }
+      });
+
+      conn.on("close", () => {
+        if (gameMode === "online" && matchStarted) {
+          stopClock();
+          matchStarted = false;
+          setBotChat("Room", "Opponent disconnected.");
+          toast("Opponent disconnected.");
         }
       });
     }
