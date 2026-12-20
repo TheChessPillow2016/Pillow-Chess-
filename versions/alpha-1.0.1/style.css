@@ -26,6 +26,7 @@ body.theme-void {
   --border: #27272a;
   --accent: #e4e4e7;
   --accent-hover: #ffffff;
+  --accent-glow: rgba(228, 228, 231, 0.2);
   --sq-light: #d4d4d8;
   --sq-dark: #27272a;
 }
@@ -39,6 +40,7 @@ body.theme-cozy {
   --border: #3d365c;
   --accent: #a78bfa;
   --accent-hover: #c4b5fd;
+  --accent-glow: rgba(167, 139, 250, 0.28);
   --sq-light: #ede9fe;
   --sq-dark: #6d59a8;
 }
@@ -73,6 +75,7 @@ body {
   border-radius: 10px; display: flex; align-items: center; justify-content: center;
   flex-shrink: 0; box-shadow: 0 4px 12px var(--accent-glow);
 }
+.brand-logo svg, .ready-badge svg { width: 78%; height: 78%; }
 .brand-text h2 { font-size: 15px; font-weight: 800; line-height: 1.15; }
 .brand-text p { font-size: 10px; color: var(--text-muted); font-weight: 500; }
 
@@ -213,7 +216,7 @@ body {
   position: relative;
   flex: 1;
   width: 100%;
-  max-width: 500px;
+  max-width: min(500px, 100%);
   aspect-ratio: 1 / 1;
   border-radius: 10px;
   overflow: hidden;
@@ -288,6 +291,11 @@ body {
 .chat-msg { font-size: 12.5px; line-height: 1.45; color: var(--text-main); }
 .chat-msg span { color: var(--accent); font-weight: 700; }
 
+.opening-pill {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 7px 10px; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--text-main);
+}
+
 .pgn-box {
   background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px;
   height: 110px; overflow-y: auto; padding: 8px 10px; font-family: 'JetBrains Mono', monospace;
@@ -327,7 +335,7 @@ body {
   }
   .brand { padding: 0 10px 0 0; }
   .brand-text p { display: none; }
-  .nav-group { flex-direction: row; }
+  .nav-group { flex-direction: row; gap: 4px; }
   .nav-btn { padding: 8px 10px; font-size: 12.5px; white-space: nowrap; }
   .nav-btn.active { border-left: none; border-bottom: 2px solid var(--accent); }
   .sidebar-footer { display: none; }
