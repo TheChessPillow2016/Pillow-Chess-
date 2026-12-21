@@ -44,9 +44,16 @@
   const MODAL_ID = "pillowTimeMachineModal";
   const STYLE_ID = "pillowTimeMachineStyles";
 
+  function getActiveVersionId() {
+    const path = window.location.pathname.toLowerCase();
+    if (path.includes("/versions/alpha-1.0.1/")) return "alpha-1-0-1";
+    if (path.includes("/versions/alpha-1.0/")) return "alpha-1-0";
+    if (path.includes("/versions/giant-knight/")) return "giant-knight";
+    return "current";
+  }
+
   function isInArchiveSubfolder() {
-    return /\/versions\/[^/]+\/?$/.test(window.location.pathname) ||
-      window.location.pathname.includes("/versions/");
+    return getActiveVersionId() !== "current" || window.location.pathname.includes("/versions/");
   }
 
   function getRepoRootHref() {
@@ -139,6 +146,9 @@
         background: var(--bg-input, #1e293b);
         border: 1px solid var(--border, rgba(148, 163, 184, 0.2));
       }
+      #${MODAL_ID} .tm-card.is-here {
+        border-color: var(--accent, #38bdf8);
+      }
       #${MODAL_ID} .tm-badges {
         display: flex;
         align-items: center;
@@ -172,6 +182,10 @@
         background: var(--accent, #38bdf8);
         color: #061220;
       }
+      #${MODAL_ID} .tm-link.is-here {
+        opacity: 0.65;
+        pointer-events: none;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -191,7 +205,7 @@
         <div class="tm-header">
           <div>
             <h2 class="tm-title">🕰️ Time Machine</h2>
-            <div class="tm-sub">Jump between archived Pillow Chess builds.</div>
+            <div class="tm-sub" id="tmSubtitle">Jump between archived Pillow Chess builds.</div>
           </div>
           <button type="button" class="tm-close" id="tmCloseBtn">✕</button>
         </div>
@@ -212,9 +226,17 @@
     if (!list) return;
     list.innerHTML = "";
 
+    const activeId = getActiveVersionId();
+    const activeEntry = TIME_MACHINE_VERSIONS.find((v) => v.id === activeId);
+    const subtitle = document.getElementById("tmSubtitle");
+    if (subtitle && activeEntry) {
+      subtitle.textContent = `Viewing ${activeEntry.title} · Jump between Pillow Chess builds.`;
+    }
+
     TIME_MACHINE_VERSIONS.forEach((ver) => {
+      const isHere = ver.id === activeId;
       const card = document.createElement("div");
-      card.className = "tm-card";
+      card.className = "tm-card" + (isHere ? " is-here" : "");
 
       const info = document.createElement("div");
       const badges = document.createElement("div");
@@ -222,7 +244,7 @@
 
       const badge = document.createElement("span");
       badge.className = "tm-badge";
-      badge.textContent = ver.badge;
+      badge.textContent = isHere ? "YOU ARE HERE" : ver.badge;
 
       const title = document.createElement("span");
       title.className = "tm-ver-title";
@@ -236,10 +258,15 @@
       info.append(badges, desc);
 
       const link = document.createElement("a");
-      link.className = "tm-link";
+      link.className = "tm-link" + (isHere ? " is-here" : "");
       link.href = resolveHref(ver);
-      link.textContent = ver.id === "current" ? "Current" : "Launch";
-      if (ver.externalHref) {
+      if (isHere) {
+        link.textContent = "Active";
+        link.setAttribute("aria-disabled", "true");
+      } else {
+        link.textContent = ver.id === "current" ? "Latest" : "Launch";
+      }
+      if (ver.externalHref && !isHere) {
         link.target = "_blank";
         link.rel = "noopener noreferrer";
       }
